@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Taxi App – komplet so SOS + Zdravotná pomoc</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background: #05070a;
+    color: #fff;
+    font-family: -apple-system, system-ui, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #topbar {
+    height: 60px;
+    background: rgba(10, 15, 26, 0.9);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #222;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    flex-shrink: 0;
+    font-size: 18px;
+  }
+
+  #statsPanel {
+    height: 70px;
+    background: rgba(10, 15, 26, 0.85);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #222;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    flex-shrink: 0;
+  }
+
+  .stat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .stat label {
+    font-size: 11px;
+    opacity: 0.7;
+    margin-bottom: 2px;
+  }
+
+  .stat span {
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #leftButtons,
+  #rightButtons {
+    width: 90px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(10, 15, 26, 0.4);
+    backdrop-filter: blur(4px);
+    z-index: 5;
+    box-sizing: border-box;
+  }
+
+  /* Pravý panel – natiahnutie na výšku + stabilná poloha SOS */
+  #rightButtons {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    gap: 8px;
+  }
+
+  /* Spacer – vytlačí obsah hore */
+  .rightButtonsSpacer {
+    flex: 1;
+  }
+
+  /* SOS tlačidlo – pevná poloha, vždy viditeľné */
+  #btnSOS {
+    position: absolute;
+    bottom: 60px;
+    left: 10px;
+    right: 10px;
+  }
+
+  button {
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    background: rgba(30, 40, 60, 0.9);
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  button:active {
+    opacity: 0.8;
+  }
+
+  #map {
+    flex: 1;
+    min-height: 0;
+    z-index: 1;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+  }
+
+  .panel {
+    width: 360px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    background: rgba(10, 15, 26, 0.96);
+    border-radius: 16px;
+    border: 1px solid #333;
+    padding: 18px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  }
+
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    text-align: center;
+  }
+
+  .field {
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+  }
+
+  .field label {
+    margin-bottom: 4px;
+    opacity: 0.8;
+  }
+
+  .field input {
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid #444;
+    background: #05070a;
+    color: #fff;
+    font-size: 14px;
+  }
+
+  .panelButtons {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .panelButtons button {
+    flex: 1;
+  }
+
+  .cancelBtn {
+    background: rgba(80, 80, 80, 0.9);
+  }
+
+  .saveBtn {
+    background: rgba(0, 150, 120, 0.95);
+  }
+
+  .listItem {
+    padding: 10px;
+    border-bottom: 1px solid #333;
+    font-size: 13px;
+  }
+
+  .listItem:last-child {
+    border-bottom: none;
+  }
+
+  .listItem b {
+    font-size: 14px;
+  }
+
+  #alarmPanelInner {
+    text-align: center;
+  }
+
+  #alarmPanelInner h2 {
+    margin-bottom: 8px;
+  }
+
+  #alarmPanelInner p {
+    margin: 4px 0;
+    font-size: 14px;
+  }
+
+  #alarmCountdown {
+    font-size: 20px;
+    font-weight: 600;
+    margin-top: 8px;
+  }
+
+  /* Zelené tlačidlo volania */
+  #btnCall {
+    background: #0a8f3a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  #btnCall svg {
+    display: block;
+  }
+
+  /* Zdravotná pomoc – tmavočervené pozadie, biely okraj (tvoja voľba B) */
+  #btnMedical {
+    background: #4a0a0a;
+    border: 1px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  #btnMedical svg {
+    display: block;
+  }
+
+  /* SOS tlačidlo – vzhľad */
+  #btnSOS {
+    background: #3a0505;
+    border: 1px solid #ff2b2b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  #btnSOS svg {
+    display: block;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="topbar">
+  <div>Taxi App</div>
+  <div id="clock">--:--</div>
+</div>
+
+<div id="statsPanel">
+  <div class="stat">
+    <label>Čas jazdy</label>
+    <span id="rideTime">00:00:00</span>
+  </div>
+  <div class="stat">
+    <label>Vzdialenosť</label>
+    <span id="distance">0.0 km</span>
+  </div>
+  <div class="stat">
+    <label>Rýchlosť</label>
+    <span id="speed">0 km/h</span>
+  </div>
+  <div class="stat">
+    <label>Cena</label>
+    <span id="price">0.00 €</span>
+  </div>
+  <div class="stat">
+    <label>Stav</label>
+    <span id="status">Pripravený</span>
+  </div>
+</div>
+
+<div id="main">
+
+  <div id="leftButtons">
+    <button id="btnCasovka">Časovka</button>
+    <button id="btnKalendar">Kalendár</button>
+    <button id="btnHistoria">História</button>
+    <button id="btnCall">
+      <!-- zelené slúchadlo – biela ikonka -->
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+           stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.15 10.8
+                 19.79 19.79 0 0 1 .08 2.18 2 2 0 0 1 2.06 0h3a2 2 0 0 1 2 1.72
+                 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L6.1 8.85a16 16 0 0 0 9 9
+                 l2.21-1.21a2 2 0 0 1 2.11.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="map"></div>
+
+  <div id="rightButtons">
+    <button id="btnGpsToggle">GPS OFF</button>
+    <button id="btnStart">Start</button>
+    <button id="btnStop">Stop</button>
+    <button id="btnReset">Reset</button>
+
+    <!-- NOVÉ TLAČIDLO ZDRAVOTNÁ POMOC NAD SOS -->
+    <button id="btnMedical">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+           stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="7" width="18" height="14" rx="2" ry="2"></rect>
+        <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        <line x1="12" y1="11" x2="12" y2="17"></line>
+        <line x1="9" y1="14" x2="15" y2="14"></line>
+      </svg>
+    </button>
+
+    <div class="rightButtonsSpacer"></div>
+
+    <button id="btnSOS">
+      <!-- červené SOS slúchadlo – iOS štýl -->
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+           stroke="#ff2b2b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.15 10.8
+                 19.79 19.79 0 0 1 .08 2.18 2 2 0 0 1 2.06 0h3a2 2 0 0 1 2 1.72
+                 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L6.1 8.85a16 16 0 0 0 9 9
+                 l2.21-1.21a2 2 0 0 1 2.11.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+      </svg>
+    </button>
+  </div>
+  <!-- ČASOVKA -->
+  <div id="casovkaOverlay" class="overlay">
+    <div class="panel">
+      <h2>Nová časovka</h2>
+
+      <div class="field">
+        <label for="rideDateTime">Dátum a čas jazdy</label>
+        <input type="datetime-local" id="rideDateTime" />
+      </div>
+
+      <div class="field">
+        <label for="rideStart">Nástup</label>
+        <input type="text" id="rideStart" placeholder="Adresa nástupu" />
+      </div>
+
+      <div class="field">
+        <label for="rideEnd">Cieľ</label>
+        <input type="text" id="rideEnd" placeholder="Adresa cieľa" />
+      </div>
+
+      <div class="field">
+        <label for="rideContact">Kontakt</label>
+        <input type="text" id="rideContact" placeholder="Telefón / meno" />
+      </div>
+
+      <div class="field">
+        <label for="ridePrice">Cena jazdy (€)</label>
+        <input type="number" id="ridePrice" min="0" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label for="alertTime">Čas upozornenia</label>
+        <input type="time" id="alertTime" />
+      </div>
+
+      <div class="panelButtons">
+        <button class="cancelBtn" id="btnCasovkaCancel">Zrušiť</button>
+        <button class="saveBtn" id="btnCasovkaSave">Uložiť</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KALENDÁR -->
+  <div id="kalendarOverlay" class="overlay">
+    <div class="panel">
+      <h2>Kalendár – uložené jazdy</h2>
+      <div id="kalendarList"></div>
+      <div class="panelButtons">
+        <button class="cancelBtn" id="btnKalendarClose">Zavrieť</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTÓRIA -->
+  <div id="historiaOverlay" class="overlay">
+    <div class="panel">
+      <h2>História jázd</h2>
+      <div id="historiaList"></div>
+      <div class="panelButtons">
+        <button class="cancelBtn" id="btnHistoriaClose">Zavrieť</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALARM -->
+  <div id="alarmOverlay" class="overlay">
+    <div class="panel" id="alarmPanelInner">
+      <h2>Upozornenie na jazdu</h2>
+      <p id="alarmText"></p>
+      <div id="alarmCountdown"></div>
+      <div class="panelButtons" style="margin-top:14px;">
+        <button class="saveBtn" id="btnAlarmOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOVÝ PANEL: ZDRAVOTNÁ POMOC -->
+  <div id="medicalOverlay" class="overlay">
+    <div class="panel">
+      <h2>Zdravotná pomoc</h2>
+
+      <div class="panelButtons">
+        <button class="saveBtn" id="btnMedNavigate">Navigovať</button>
+        <button class="saveBtn" id="btnMedSearch">Vyhľadať</button>
+        <button class="saveBtn" id="btnMedCall">Zavolať</button>
+      </div>
+
+      <div class="panelButtons" style="margin-top:14px;">
+        <button class="cancelBtn" id="btnMedicalClose">Zavrieť</button>
+      </div>
+    </div>
+  </div>
+
+</div> <!-- koniec #main -->
+<script>
+/* Hodiny */
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, "0");
+  const m = String(now.getMinutes()).padStart(2, "0");
+  document.getElementById("clock").textContent = h + ":" + m;
+}
+updateClock();
+setInterval(updateClock, 30000);
+
+/* ===== JAZDA (časovač) ===== */
+let rideActive = false;
+let rideSeconds = 0;
+let rideTimer = null;
+
+function updateRideTime() {
+  rideSeconds++;
+  const h = String(Math.floor(rideSeconds / 3600)).padStart(2, "0");
+  const m = String(Math.floor((rideSeconds % 3600) / 60)).padStart(2, "0");
+  const s = String(rideSeconds % 60).padStart(2, "0");
+  document.getElementById("rideTime").textContent = `${h}:${m}:${s}`;
+}
+
+function startRide() {
+  if (rideActive) return;
+  rideActive = true;
+  document.getElementById("status").textContent = "Jazda prebieha";
+  rideTimer = setInterval(updateRideTime, 1000);
+}
+
+function stopRide() {
+  if (!rideActive) return;
+  rideActive = false;
+  document.getElementById("status").textContent = "Zastavené";
+  clearInterval(rideTimer);
+
+  historyEntries.push({
+    date: new Date().toLocaleString(),
+    durationSeconds: rideSeconds,
+    price: document.getElementById("price").textContent
+  });
+}
+
+function resetRide() {
+  rideActive = false;
+  clearInterval(rideTimer);
+  rideSeconds = 0;
+  document.getElementById("rideTime").textContent = "00:00:00";
+  document.getElementById("status").textContent = "Pripravený";
+}
+
+document.getElementById("btnStart").onclick = startRide;
+document.getElementById("btnStop").onclick  = stopRide;
+document.getElementById("btnReset").onclick = resetRide;
+
+/* ===== ÚLOŽISKÁ ===== */
+const calendarEntries = [];
+const historyEntries = [];
+let lastClientPhone = null;
+
+/* ===== ČASOVKA ===== */
+const casovkaOverlay = document.getElementById("casovkaOverlay");
+
+document.getElementById("btnCasovka").onclick = () => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  document.getElementById("rideDateTime").value = local.toISOString().slice(0, 16);
+
+  document.getElementById("rideStart").value = "";
+  document.getElementById("rideEnd").value = "";
+  document.getElementById("rideContact").value = "";
+  document.getElementById("ridePrice").value = "";
+  document.getElementById("alertTime").value = "";
+
+  casovkaOverlay.style.display = "flex";
+};
+
+document.getElementById("btnCasovkaCancel").onclick = () => {
+  casovkaOverlay.style.display = "none";
+};
+
+document.getElementById("btnCasovkaSave").onclick = () => {
+  const dateTime = document.getElementById("rideDateTime").value;
+  const start    = document.getElementById("rideStart").value.trim();
+  const end      = document.getElementById("rideEnd").value.trim();
+  const contact  = document.getElementById("rideContact").value.trim();
+  const priceVal = document.getElementById("ridePrice").value;
+  const alert    = document.getElementById("alertTime").value;
+
+  if (!dateTime || !start || !end) {
+    alert("Vyplň aspoň dátum/čas, nástup a cieľ.");
+    return;
+  }
+
+  const entry = {
+    dateTime: dateTime,
+    start: start,
+    end: end,
+    contact: contact,
+    price: priceVal ? parseFloat(priceVal).toFixed(2) : "0.00",
+    alertTime: alert || null,
+    alarmTriggered: false
+  };
+
+  calendarEntries.push(entry);
+
+  if (contact && contact.length > 0) {
+    lastClientPhone = contact;
+  }
+
+  casovkaOverlay.style.display = "none";
+};
+
+/* ===== KALENDÁR ===== */
+const kalendarOverlay = document.getElementById("kalendarOverlay");
+const kalendarList = document.getElementById("kalendarList");
+
+document.getElementById("btnKalendar").onclick = () => {
+  kalendarList.innerHTML = "";
+
+  if (calendarEntries.length === 0) {
+    kalendarList.innerHTML = "<div class='listItem'>Žiadne uložené jazdy</div>";
+  } else {
+    calendarEntries.forEach(e => {
+      kalendarList.innerHTML += `
+        <div class="listItem">
+          <b>${e.dateTime}</b><br>
+          ${e.start} → ${e.end}<br>
+          Kontakt: ${e.contact || "-"}<br>
+          Cena: ${e.price} €<br>
+          Upozornenie: ${e.alertTime ? e.alertTime : "-"}
+        </div>
+      `;
+    });
+  }
+
+  kalendarOverlay.style.display = "flex";
+};
+
+document.getElementById("btnKalendarClose").onclick = () => {
+  kalendarOverlay.style.display = "none";
+};
+
+/* ===== HISTÓRIA ===== */
+const historiaOverlay = document.getElementById("historiaOverlay");
+const historiaList = document.getElementById("historiaList");
+
+document.getElementById("btnHistoria").onclick = () => {
+  historiaList.innerHTML = "";
+
+  if (historyEntries.length === 0) {
+    historiaList.innerHTML = "<div class='listItem'>Zatiaľ žiadne realizované jazdy</div>";
+  } else {
+    historyEntries.forEach(h => {
+      const duration = h.durationSeconds;
+      const hh = String(Math.floor(duration / 3600)).padStart(2, "0");
+      const mm = String(Math.floor((duration % 3600) / 60)).padStart(2, "0");
+      const ss = String(duration % 60).padStart(2, "0");
+
+      historiaList.innerHTML += `
+        <div class="listItem">
+          <b>${h.date}</b><br>
+          Trvanie: ${hh}:${mm}:${ss}<br>
+          Cena: ${h.price}
+        </div>
+      `;
+    });
+  }
+
+  historiaOverlay.style.display = "flex";
+};
+
+document.getElementById("btnHistoriaClose").onclick = () => {
+  historiaOverlay.style.display = "none";
+};
+
+/* ===== VOLANIE KLIENTA ===== */
+function callClient() {
+  if (!lastClientPhone) {
+    alert("Žiadna časovka s telefónnym číslom.");
+    return;
+  }
+
+  const cleanNumber = lastClientPhone.replace(/[^0-9+]/g, "");
+  if (!cleanNumber) {
+    alert("Telefónne číslo nie je platné.");
+    return;
+  }
+
+  window.location.href = "tel:" + cleanNumber;
+}
+
+document.getElementById("btnCall").onclick = callClient;
+
+/* ===== SOS VOLANIE ===== */
+function callSOS() {
+  window.location.href = "tel:112";
+}
+document.getElementById("btnSOS").onclick = callSOS;
+
+/* ===== ZDRAVOTNÁ POMOC ===== */
+const medicalOverlay = document.getElementById("medicalOverlay");
+
+document.getElementById("btnMedical").onclick = () => {
+  medicalOverlay.style.display = "flex";
+};
+
+document.getElementById("btnMedicalClose").onclick = () => {
+  medicalOverlay.style.display = "none";
+};
+
+function getCurrentPosition(callback) {
+  if (!navigator.geolocation) {
+    alert("GPS nie je podporené.");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => callback(pos.coords.latitude, pos.coords.longitude),
+    () => alert("Nepodarilo sa získať polohu."),
+    { enableHighAccuracy: true }
+  );
+}
+
+/* Navigovať do najbližšej nemocnice */
+document.getElementById("btnMedNavigate").onclick = () => {
+  getCurrentPosition((lat, lon) => {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=hospital&travelmode=driving&origin=${lat},${lon}`;
+    window.open(url, "_blank");
+  });
+};
+
+/* Vyhľadať nemocnice v okolí */
+document.getElementById("btnMedSearch").onclick = () => {
+  getCurrentPosition((lat, lon) => {
+    const url = `https://www.google.com/maps/search/hospital/@${lat},${lon},14z`;
+    window.open(url, "_blank");
+  });
+};
+
+/* Zavolať najbližšiu nemocnicu */
+document.getElementById("btnMedCall").onclick = () => {
+  window.location.href = "tel:155";
+};
+
+/* ===== GPS MODUL ===== */
+let gpsActive = false;
+let gpsWatchId = null;
+let lastPos = null;
+let totalDistanceKm = 0;
+let vehicleMarker = null;
+let map;
+
+function haversineDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const toRad = deg => deg * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) *
+    Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function handleGpsPosition(pos) {
+  const lat = pos.coords.latitude;
+  const lon = pos.coords.longitude;
+  const speedMs = pos.coords.speed != null ? pos.coords.speed : 0;
+  const speedKmh = Math.max(0, speedMs * 3.6);
+
+  if (!vehicleMarker) {
+    vehicleMarker = L.marker([lat, lon]).addTo(map);
+    map.setView([lat, lon], 15);
+  } else {
+    vehicleMarker.setLatLng([lat, lon]);
+  }
+
+  if (lastPos) {
+    totalDistanceKm += haversineDistance(lastPos.lat, lastPos.lon, lat, lon);
+  }
+
+  lastPos = { lat, lon };
+
+  document.getElementById("speed").textContent = speedKmh.toFixed(0) + " km/h";
+  document.getElementById("distance").textContent = totalDistanceKm.toFixed(2) + " km";
+}
+
+function handleGpsError(err) {
+  console.log("GPS error:", err.message);
+}
+
+function toggleGps() {
+  if (!gpsActive) {
+    if (!navigator.geolocation) {
+      alert("GPS nie je podporované.");
+      return;
+    }
+
+    gpsWatchId = navigator.geolocation.watchPosition(
+      handleGpsPosition,
+      handleGpsError,
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    );
+
+    gpsActive = true;
+    document.getElementById("btnGpsToggle").textContent = "GPS ON";
+    document.getElementById("status").textContent = "GPS aktívne";
+  } else {
+    if (gpsWatchId != null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+
+    gpsActive = false;
+    document.getElementById("btnGpsToggle").textContent = "GPS OFF";
+    document.getElementById("status").textContent = "GPS vypnuté";
+    document.getElementById("speed").textContent = "0 km/h";
+  }
+}
+
+document.getElementById("btnGpsToggle").onclick = toggleGps;
+
+/* ===== ALARM ===== */
+const alarmOverlay = document.getElementById("alarmOverlay");
+const alarmText = document.getElementById("alarmText");
+const alarmCountdown = document.getElementById("alarmCountdown");
+let currentAlarm = null;
+let alarmInterval = null;
+const ALARM_MINUTES_BEFORE = 10;
+
+function showAlarm(entry, minutesDiff) {
+  currentAlarm = entry;
+  alarmText.textContent =
+    `Objednávka: ${entry.start} → ${entry.end} o ${entry.dateTime}`;
+  alarmOverlay.style.display = "flex";
+
+  let seconds = Math.max(0, Math.round(minutesDiff * 60));
+  if (alarmInterval) clearInterval(alarmInterval);
+
+  function updateCountdown() {
+    const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const ss = String(seconds % 60).padStart(2, "0");
+    alarmCountdown.textContent = `Zostáva: ${mm}:${ss}`;
+    if (seconds <= 0) {
+      clearInterval(alarmInterval);
+    } else {
+      seconds--;
+    }
+  }
+
+  updateCountdown();
+  alarmInterval = setInterval(updateCountdown, 1000);
+}
+
+document.getElementById("btnAlarmOk").onclick = () => {
+  alarmOverlay.style.display = "none";
+  if (currentAlarm) currentAlarm.alarmTriggered = true;
+  if (alarmInterval) clearInterval(alarmInterval);
+  alarmInterval = null;
+};
+
+function checkAlarms() {
+  const now = new Date();
+  calendarEntries.forEach(entry => {
+    if (entry.alarmTriggered) return;
+    if (!entry.dateTime) return;
+
+    const rideTime = new Date(entry.dateTime);
+    const diffMs = rideTime - now;
+    const diffMin = diffMs / 60000;
+
+    if (diffMin <= ALARM_MINUTES_BEFORE && diffMin >= 0) {
+      showAlarm(entry, diffMin);
+    }
+  });
+}
+
+setInterval(checkAlarms, 30000);
+
+/* ===== MAPA ===== */
+window.onload = () => {
+  map = L.map("map", {
+    zoomControl: false,
+    attributionControl: false
+  }).setView([48.354, 19.064], 13);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19
+  }).addTo(map);
+
+  map.invalidateSize();
+};
+</script>
+</body>
+</html>
